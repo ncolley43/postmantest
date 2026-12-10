@@ -1,0 +1,427 @@
+{
+  "info": {
+    "_postman_id": "ab3374f8-55ef-4bad-9f2a-f318167bfad9",
+    "name": "Niks testing for bookings",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Post token",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status code is 200\", () => {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "",
+              "pm.test(\"Token is returned\", () => {",
+              "    const json = pm.response.json();",
+              "    pm.expect(json).to.have.property(\"token\");",
+              "    pm.expect(json.token).to.be.a(\"string\").and.not.empty;",
+              "    pm.collectionVariables.set(\"token\", json.token);   // reuse in PUT/PATCH/DELETE",
+              "});"
+            ]
+          }
+        }
+      ],
+      "id": "f5040a90-c72f-4b70-bfbd-c131e0eead67",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n    \"username\" : \"admin\",\n    \"password\" : \"password123\"\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/auth",
+          "host": ["{{baseUrl}}"],
+          "path": ["auth"]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Delete all Colley bookings - clean",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "// helper so each call can be awaited in order",
+              "const send = (req) => new Promise((resolve, reject) =>",
+              "    pm.sendRequest(req, (err, res) => err ? reject(err) : resolve(res)));",
+              "",
+              "const base = pm.variables.replaceIn(\"{{baseUrl}}\");",
+              "const ids  = pm.response.json().map(b => b.bookingid);",
+              "console.log(`Clean-up: found ${ids.length} Colley bookings`, ids);",
+              "",
+              "pm.test(\"Status code is 200\", () => pm.response.to.have.status(200));",
+              "",
+              "(async () => {",
+              "    // 1. get token",
+              "    const auth = await send({",
+              "        url: `${base}/auth`,",
+              "        method: \"POST\",",
+              "        header: { \"Content-Type\": \"application/json\" },",
+              "        body: { mode: \"raw\", raw: JSON.stringify({ username: \"admin\", password: \"password123\" }) }",
+              "    });",
+              "    const token = auth.json().token;",
+              "",
+              "    // 2. delete each Colley booking, one at a time",
+              "    for (const id of ids) {",
+              "        const del = await send({",
+              "            url: `${base}/booking/${id}`,",
+              "            method: \"DELETE\",",
+              "            header: { \"Cookie\": `token=${token}` }",
+              "        });",
+              "        pm.test(`Deleted booking ${id}`, () => pm.expect(del.code).to.eql(201));",
+              "    }",
+              "",
+              "    // 3. confirm nothing is left",
+              "    const check = await send({",
+              "        url: `${base}/booking?lastname=Colley`,",
+              "        method: \"GET\",",
+              "        header: { \"Accept\": \"application/json\" }",
+              "    });",
+              "    pm.test(\"Clean-up complete: 0 Colley bookings remain\", () => {",
+              "        pm.expect(check.json()).to.be.an(\"array\").that.is.empty;",
+              "    });",
+              "})();"
+            ]
+          }
+        }
+      ],
+      "id": "ec56ff17-7d9e-4fbc-8000-c980154a4d8c",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Accept", "value": "application/json" }],
+        "url": {
+          "raw": "{{baseUrl}}/booking?lastname=Colley",
+          "host": ["{{baseUrl}}"],
+          "path": ["booking"],
+          "query": [{ "key": "lastname", "value": "Colley" }]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "TC-10 Filter by lastname - colley - number of entries - 0 at begining",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const bookings = pm.response.json();",
+              "console.log(\"Colley booking IDs:\", bookings.map(b => b.bookingid));",
+              "",
+              "pm.test(\"Status code is 200\", () => {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "",
+              "pm.test(\"Exactly 3 Colley bookings exist\", () => {",
+              "    pm.expect(bookings).to.be.an(\"array\").with.lengthOf(0);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "id": "64546da0-fcb0-48ef-befc-9457c0750c78",
+      "protocolProfileBehavior": { "disableBodyPruning": true },
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Accept", "value": "application/json" }],
+        "url": {
+          "raw": "{{baseUrl}}/booking?lastname=Colley",
+          "host": ["{{baseUrl}}"],
+          "path": ["booking"],
+          "query": [{ "key": "lastname", "value": "Colley" }]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "01 create booking - 1st colley",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status code is 200\", () => {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "",
+              "pm.test(\"Booking created for Colley\", () => {",
+              "    const json = pm.response.json();",
+              "    pm.expect(json).to.have.property(\"bookingid\");",
+              "    // The response contains the resolved variable value, so we check against that",
+              "    pm.expect(json.booking.lastname).to.eql(\"Colley\");",
+              "});"
+            ]
+          }
+        }
+      ],
+      "id": "457d3144-8412-420b-b2e4-d7e454bdf893",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Accept", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\r\n  \"firstname\": \"{{firstname1}}\",\r\n\"lastname\" : \"Colley\",\r\n  \"totalprice\": 100,\r\n  \"depositpaid\": true,\r\n  \"bookingdates\": {\r\n    \"checkin\": \"2030-01-10\",\r\n    \"checkout\": \"2030-02-10\"\r\n  },\r\n  \"additionalneeds\": \"Breakfast\"\r\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/booking",
+          "host": ["{{baseUrl}}"],
+          "path": ["booking"]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "01 create booking - 2nd colley",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status code is 200\", () => {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "",
+              "pm.test(\"Booking created for Colley\", () => {",
+              "    const json = pm.response.json();",
+              "    pm.expect(json).to.have.property(\"bookingid\");",
+              "pm.expect(json.booking.lastname).to.eql(\"Colley\");",
+              "});"
+            ]
+          }
+        }
+      ],
+      "id": "cdb7a365-c909-4020-80b0-03fd3701e298",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Accept", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\r\n  \"firstname\": \"{{firstname2}}\",\r\n\"lastname\" : \"Colley\",\r\n  \"totalprice\": 100,\r\n  \"depositpaid\": true,\r\n  \"bookingdates\": {\r\n    \"checkin\": \"2030-01-10\",\r\n    \"checkout\": \"2030-02-10\"\r\n  },\r\n  \"additionalneeds\": \"Breakfast\"\r\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/booking",
+          "host": ["{{baseUrl}}"],
+          "path": ["booking"]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "01 create booking - 3rd colley",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status code is 200\", () => {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "",
+              "pm.test(\"Booking created for Colley\", () => {",
+              "    const json = pm.response.json();",
+              "    pm.expect(json).to.have.property(\"bookingid\");",
+              "    pm.expect(json.booking.lastname).to.eql(\"Colley\");",
+              "});"
+            ]
+          }
+        }
+      ],
+      "id": "23b9f64c-f973-4c05-b14b-b4a05d2c2201",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Accept", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\r\n  \"firstname\": \"{{firstname3}}\",\r\n  \"lastname\" : \"Colley\",\r\n  \"totalprice\": 100,\r\n  \"depositpaid\": true,\r\n  \"bookingdates\": {\r\n    \"checkin\": \"2030-01-10\",\r\n    \"checkout\": \"2030-02-10\"\r\n  },\r\n  \"additionalneeds\": \"Breakfast\"\r\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/booking",
+          "host": ["{{baseUrl}}"],
+          "path": ["booking"]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "TC-10 Filter by lastname - colley - number of entries - 3",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const bookings = pm.response.json();",
+              "console.log(\"Colley booking IDs:\", bookings.map(b => b.bookingid));",
+              "",
+              "pm.test(\"Status code is 200\", () => {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "",
+              "pm.test(\"Exactly 3 Colley bookings exist\", () => {",
+              "    pm.expect(bookings).to.be.an(\"array\").with.lengthOf(3);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "id": "d57aa2ff-6862-4ef4-9256-273c1eaf5a16",
+      "protocolProfileBehavior": { "disableBodyPruning": true },
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Accept", "value": "application/json" }],
+        "url": {
+          "raw": "{{baseUrl}}/booking?lastname=Colley",
+          "host": ["{{baseUrl}}"],
+          "path": ["booking"],
+          "query": [{ "key": "lastname", "value": "Colley" }]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Delete all Colley bookings",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const ids = pm.response.json().map(b => b.bookingid);",
+              "",
+              "pm.test(\"Status code is 200\", () => {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "",
+              "pm.sendRequest({",
+              "    url: pm.variables.replaceIn(\"{{baseUrl}}/auth\"),",
+              "    method: \"POST\",",
+              "    header: { \"Content-Type\": \"application/json\" },",
+              "    body: { mode: \"raw\", raw: JSON.stringify({ username: \"admin\", password: \"password123\" }) }",
+              "}, (err, authRes) => {",
+              "    const token = authRes.json().token;",
+              "",
+              "    ids.forEach(id => {",
+              "        pm.sendRequest({",
+              "            url: pm.variables.replaceIn(`{{baseUrl}}/booking/${id}`),",
+              "            method: \"DELETE\",",
+              "            header: { \"Cookie\": `token=${token}` }",
+              "        }, (err, delRes) => {",
+              "            pm.test(`Booking ${id} deleted`, () => {",
+              "                pm.expect(delRes.code).to.eql(201);",
+              "            });",
+              "        });",
+              "    });",
+              "});"
+            ]
+          }
+        }
+      ],
+      "id": "9b378883-7a51-4b7e-9f1d-e1433f2efd71",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Accept", "value": "application/json" }],
+        "url": {
+          "raw": "{{baseUrl}}/booking?lastname=Colley",
+          "host": ["{{baseUrl}}"],
+          "path": ["booking"],
+          "query": [{ "key": "lastname", "value": "Colley" }]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "TC-10 Filter by lastname - colley - number of entries - 0",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status code is 200\", () => pm.response.to.have.status(200));",
+              "",
+              "pm.test(\"No Colley bookings exist\", () => {",
+              "    pm.expect(pm.response.json()).to.be.an(\"array\").that.is.empty;",
+              "});"
+            ]
+          }
+        }
+      ],
+      "id": "5433cea1-d6b5-4126-81b5-6532324d9b4c",
+      "protocolProfileBehavior": { "disableBodyPruning": true },
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Accept", "value": "application/json" }],
+        "url": {
+          "raw": "{{baseUrl}}/booking?lastname=Colley",
+          "host": ["{{baseUrl}}"],
+          "path": ["booking"],
+          "query": [{ "key": "lastname", "value": "Colley" }]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "TC-09 Filter by firstname - exact match Copy",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const ids = () => { try { const b = pm.response.json(); return Array.isArray(b) ? b.map(x => x.bookingid) : null; } catch (e) { return null; } };",
+              "const v = k => { const x = pm.collectionVariables.get(k); return x === undefined ? undefined : Number(x); };",
+              "const notServerError = () => pm.test('No 5xx server error', () => pm.expect(pm.response.code).to.be.below(500));",
+              "",
+              "pm.test('Status 200', () => pm.response.to.have.status(200));",
+              "pm.test('Returns bookings with that firstname', () => pm.expect(ids()).to.include.members([v('idMain'), v('idFnOnly')]));",
+              "pm.test('Excludes booking with other firstname', () => pm.expect(ids()).to.not.include(v('idLnOnly')));"
+            ]
+          }
+        }
+      ],
+      "id": "59761a4e-008f-4116-bbfb-76dee3ed5ee0",
+      "protocolProfileBehavior": { "disableBodyPruning": true },
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Accept", "value": "application/json" }],
+        "url": {
+          "raw": "{{baseUrl}}/booking?firstname={{firstname1}}",
+          "host": ["{{baseUrl}}"],
+          "path": ["booking"],
+          "query": [{ "key": "firstname", "value": "{{firstname1}}" }]
+        }
+      },
+      "response": []
+    }
+  ],
+  "variable": [
+    { "key": "token", "value": "" }
+  ]
+}

@@ -1,0 +1,114 @@
+{
+  "info": {
+    "_postman_id": "b7800e78-077c-4cb5-a212-daeeb82cc826",
+    "name": "Bookings",
+    "description": "### Welcome to Postman! This is your first collection. \n\nCollections are your starting point for building and testing APIs. You can use this one to:\n\n• Group related requests\n• Test your API in real-world scenarios\n• Document and share your requests\n\nUpdate the name and overview whenever you’re ready to make it yours.\n\n[Learn more about Postman Collections.](https://learning.postman.com/docs/collections/collections-overview/)",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "01 Password and token",
+      "id": "f6780889-ab3a-4821-be76-2ba62834260f",
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            { "key": "token", "value": "7ddba14adf644a6", "type": "string" }
+          ]
+        },
+        "method": "POST",
+        "header": [],
+        "body": {
+          "mode": "raw",
+          "raw": "{\r\n    \"username\" : \"admin\",\r\n    \"password\" : \"password123\"\r\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": {
+          "raw": "https://restful-booker.herokuapp.com/auth",
+          "protocol": "https",
+          "host": ["restful-booker", "herokuapp", "com"],
+          "path": ["auth"]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "02 Booking - GetBookingIds",
+      "id": "455844be-c24d-4950-ba56-15150175eca4",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "body": {
+          "mode": "raw",
+          "raw": "[\r\n  {\r\n    \"bookingid\": 1\r\n  },\r\n  {\r\n    \"bookingid\": 2\r\n  },\r\n  {\r\n    \"bookingid\": 3\r\n  },\r\n  {\r\n    \"bookingid\": 4\r\n  }\r\n]",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": {
+          "raw": "https://restful-booker.herokuapp.com/booking/735",
+          "protocol": "https",
+          "host": ["restful-booker", "herokuapp", "com"],
+          "path": ["booking", "735"]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "03 create booking",
+      "id": "8e19a79c-a11d-4eed-be24-453c9c739e8f",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "body": {
+          "mode": "raw",
+          "raw": "{\r\n    \"firstname\" : \"Booby\",\r\n    \"lastname\" : \"Smith\",\r\n    \"totalprice\" : 111,\r\n    \"depositpaid\" : true,\r\n    \"bookingdates\" : {\r\n        \"checkin\" : \"2027-01-01\",\r\n        \"checkout\" : \"2027-01-02\"\r\n    },\r\n    \"additionalneeds\" : \"Breakfast\"\r\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": {
+          "raw": "https://restful-booker.herokuapp.com/booking",
+          "protocol": "https",
+          "host": ["restful-booker", "herokuapp", "com"],
+          "path": ["booking"]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "04 Booking - UpdateBooking",
+      "id": "a0fbf90e-90c4-4eac-bb54-6c2b0a9b70ad",
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            { "key": "token", "value": "edfcb3feb4ffcf4", "type": "string" }
+          ]
+        },
+        "method": "PUT",
+        "header": [
+          { "key": "Cookie", "value": "token=d0a8fdf318b36cc" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\r\n    \"firstname\": \"BoobyNikU\",\r\n    \"lastname\": \"Nik\",\r\n    \"totalprice\": 111,\r\n    \"depositpaid\": true,\r\n    \"bookingdates\": {\r\n        \"checkin\": \"2027-01-01\",\r\n        \"checkout\": \"2027-01-02\"\r\n    },\r\n    \"additionalneeds\": \"Breakfast\"\r\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": {
+          "raw": "https://restful-booker.herokuapp.com/booking/5093",
+          "protocol": "https",
+          "host": ["restful-booker", "herokuapp", "com"],
+          "path": ["booking", "5093"]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "New Request",
+      "id": "a823efd1-f9ad-4bbb-bba1-a5dfeea1dad8",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": { "raw": "" }
+      },
+      "response": []
+    }
+  ]
+}

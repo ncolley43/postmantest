@@ -1,0 +1,2862 @@
+{
+  "info": {
+    "_postman_id": "2cffee1f-36c8-4666-b247-9a4ac2d6073b",
+    "name": "Booking - GetBookingIds - Claude",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "createdAt": "2026-11-20T14:51:55.000Z",
+    "updatedAt": "2026-12-10T07:32:26.000Z",
+    "lastUpdatedBy": "60312832",
+    "uid": "60312832-2cffee1f-36c8-4666-b247-9a4ac2d6073b"
+  },
+  "item": [
+    {
+      "name": "Booking - GetBookingIds - Claude",
+      "item": [
+        {
+          "name": "00a Setup - Health check",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.collectionVariables.get('rbBaseUrl')) pm.collectionVariables.set('rbBaseUrl', 'https://restful-booker.herokuapp.com');"
+                ],
+                "id": "1635a0ab-dd88-4de1-9053-290356b7d0c4"
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const ids = () => { try { const b = pm.response.json(); return Array.isArray(b) ? b.map(x => x.bookingid) : null; } catch (e) { return null; } };",
+                  "const v = k => { const x = pm.collectionVariables.get(k); return x === undefined ? undefined : Number(x); };",
+                  "const notServerError = () => pm.test('No 5xx server error', () => pm.expect(pm.response.code).to.be.below(500));",
+                  "",
+                  "pm.test('API is up (201 Created)', () => pm.response.to.have.status(201));"
+                ],
+                "id": "65df2eb3-2e53-4211-9185-d4adf56ade69"
+              }
+            }
+          ],
+          "id": "b79a3b01-7cf0-414e-a256-710427ff926f",
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          },
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{rbBaseUrl}}/ping",
+              "host": [
+                "{{rbBaseUrl}}"
+              ],
+              "path": [
+                "ping"
+              ]
+            }
+          },
+          "response": [],
+          "createdAt": "2026-11-20T14:51:55.000Z",
+          "updatedAt": "2026-11-20T14:51:55.000Z",
+          "uid": "60312832-b79a3b01-7cf0-414e-a256-710427ff926f"
+        },
+        {
+          "name": "00b Setup - Get auth token",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const ids = () => { try { const b = pm.response.json(); return Array.isArray(b) ? b.map(x => x.bookingid) : null; } catch (e) { return null; } };",
+                  "const v = k => { const x = pm.collectionVariables.get(k); return x === undefined ? undefined : Number(x); };",
+                  "const notServerError = () => pm.test('No 5xx server error', () => pm.expect(pm.response.code).to.be.below(500));",
+                  "",
+                  "pm.test('Token returned', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "  pm.expect(pm.response.json().token).to.be.a('string');",
+                  "});",
+                  "pm.collectionVariables.set('token', pm.response.json().token);"
+                ],
+                "id": "e34bab0d-829a-419b-826a-23a1aa8dc88e"
+              }
+            }
+          ],
+          "id": "312bfa01-4e6a-4f57-94ae-27129e47fc6a",
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          },
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"admin\",\n  \"password\": \"password123\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{rbBaseUrl}}/auth",
+              "host": [
+                "{{rbBaseUrl}}"
+              ],
+              "path": [
+                "auth"
+              ]
+            },
+            "description": "Uses the public restful-booker demo credentials. Token is used only for teardown deletes."
+          },
+          "response": [],
+          "createdAt": "2026-11-20T14:51:55.000Z",
+          "updatedAt": "2026-11-20T14:51:55.000Z",
+          "uid": "60312832-312bfa01-4e6a-4f57-94ae-27129e47fc6a"
+        },
+        {
+          "name": "00c Setup - Create test bookings",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Unique run id so this suite never depends on (or collides with) other people's data",
+                  "const run = Date.now().toString(36);",
+                  "const fn = 'Fn' + run, ln = 'Ln' + run, other = 'Ot' + run;",
+                  "const set = (k, val) => pm.collectionVariables.set(k, val);",
+                  "set('run', run); set('fn', fn); set('ln', ln); set('other', other);",
+                  "set('fnLower', fn.toLowerCase()); set('fnPartial', fn.slice(0, -1));",
+                  "set('noSuch', 'ZzNoSuch' + run);",
+                  "set('longName', 'A'.repeat(1200));",
+                  "",
+                  "const base = pm.collectionVariables.get('rbBaseUrl');",
+                  "const mk = (key, firstname, lastname, checkin, checkout) => pm.sendRequest({",
+                  "  url: base + '/booking', method: 'POST',",
+                  "  header: { 'Content-Type': 'application/json', 'Accept': 'application/json' },",
+                  "  body: { mode: 'raw', raw: JSON.stringify({ firstname, lastname, totalprice: 100, depositpaid: true,",
+                  "          bookingdates: { checkin, checkout }, additionalneeds: 'Breakfast' }) }",
+                  "}, (err, res) => {",
+                  "  if (err || res.code !== 200) { console.error('Setup failed for ' + key, err || res.code); return; }",
+                  "  set(key, res.json().bookingid);",
+                  "});",
+                  "",
+                  "// Main booking (fn/ln, checkin 2030-01-10, checkout 2030-02-10) is the request body itself.",
+                  "mk('idFnOnly', fn, other, '2030-01-09', '2030-02-09');   // same firstname, different lastname, day-before dates",
+                  "mk('idLnOnly', other, ln, '2030-01-11', '2030-02-11');   // same lastname, different firstname, day-after dates",
+                  "mk('idJose', 'José' + run, ln, '2030-01-10', '2030-02-10');",
+                  "mk('idObrien', \"O'Brien\" + run, ln, '2030-01-10', '2030-02-10');",
+                  "mk('idMaryAnn', 'Mary Ann' + run, ln, '2030-01-10', '2030-02-10');",
+                  "mk('idLeap', 'Leap' + run, ln, '2028-02-29', '2028-03-01');",
+                  "set('joseEnc', encodeURIComponent('José' + run));",
+                  "set('obrienEnc', encodeURIComponent(\"O'Brien\" + run));",
+                  "set('maryAnnEnc', encodeURIComponent('Mary Ann' + run));"
+                ],
+                "id": "24b0f22c-39d7-43e9-b155-e949c43831fc"
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const ids = () => { try { const b = pm.response.json(); return Array.isArray(b) ? b.map(x => x.bookingid) : null; } catch (e) { return null; } };",
+                  "const v = k => { const x = pm.collectionVariables.get(k); return x === undefined ? undefined : Number(x); };",
+                  "const notServerError = () => pm.test('No 5xx server error', () => pm.expect(pm.response.code).to.be.below(500));",
+                  "",
+                  "pm.test('Main booking created', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('idMain', pm.response.json().bookingid);",
+                  "['idFnOnly','idLnOnly','idJose','idObrien','idMaryAnn','idLeap'].forEach(k =>",
+                  "  pm.test('Setup booking ' + k + ' created', () => pm.expect(pm.collectionVariables.get(k)).to.exist));"
+                ],
+                "id": "3355cea4-e82c-4e5d-8b41-ac692d0df1e0"
+              }
+            }
+          ],
+          "id": "09a7f110-b2c2-4191-9e52-4a17f9cc281f",
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          },
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"firstname\": \"{{fn}}\",\n  \"lastname\": \"{{ln}}\",\n  \"totalprice\": 100,\n  \"depositpaid\": true,\n  \"bookingdates\": {\n    \"checkin\": \"2030-01-10\",\n    \"checkout\": \"2030-02-10\"\n  },\n  \"additionalneeds\": \"Breakfast\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{rbBaseUrl}}/booking",
+              "host": [
+                "{{rbBaseUrl}}"
+              ],
+              "path": [
+                "booking"
+              ]
+            },
+            "description": "Creates all test data with a unique run id. Run the whole folder in order (Collection Runner) – individual TCs depend on this step."
+          },
+          "response": [],
+          "createdAt": "2026-11-20T14:51:55.000Z",
+          "updatedAt": "2026-11-20T14:51:55.000Z",
+          "uid": "60312832-09a7f110-b2c2-4191-9e52-4a17f9cc281f"
+        },
+        {
+          "name": "TC-01 Retrieve all booking IDs with no filters",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const ids = () => { try { const b = pm.response.json(); return Array.isArray(b) ? b.map(x => x.bookingid) : null; } catch (e) { return null; } };",
+                  "const v = k => { const x = pm.collectionVariables.get(k); return x === undefined ? undefined : Number(x); };",
+                  "const notServerError = () => pm.test('No 5xx server error', () => pm.expect(pm.response.code).to.be.below(500));",
+                  "",
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Body is a non-empty array', () => { pm.expect(ids()).to.be.an('array'); pm.expect(ids().length).to.be.above(0); });"
+                ],
+                "id": "5f26c527-2eba-49bd-b2a7-feb7e1ae57c2"
+              }
+            }
+          ],
+          "id": "d8329df3-7cc0-49a4-b8fb-3388b8671518",
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          },
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{rbBaseUrl}}/booking",
+              "host": [
+                "{{rbBaseUrl}}"
+              ],
+              "path": [
+                "booking"
+              ]
+            }
+          },
+          "response": [],
+          "createdAt": "2026-11-20T14:51:55.000Z",
+          "updatedAt": "2026-11-20T14:51:55.000Z",
+          "uid": "60312832-d8329df3-7cc0-49a4-b8fb-3388b8671518"
+        },
+        {
+          "name": "TC-02 Response headers are correct",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const ids = () => { try { const b = pm.response.json(); return Array.isArray(b) ? b.map(x => x.bookingid) : null; } catch (e) { return null; } };",
+                  "const v = k => { const x = pm.collectionVariables.get(k); return x === undefined ? undefined : Number(x); };",
+                  "const notServerError = () => pm.test('No 5xx server error', () => pm.expect(pm.response.code).to.be.below(500));",
+                  "",
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Content-Type is application/json', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('application/json'));"
+                ],
+                "id": "6516a8f4-8ca9-4387-a444-dedc25c6a118"
+              }
+            }
+          ],
+          "id": "d888f28c-e6f1-420f-8d35-c3f3e96ed6fe",
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          },
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{rbBaseUrl}}/booking",
+              "host": [
+                "{{rbBaseUrl}}"
+              ],
+              "path": [
+                "booking"
+              ]
+            }
+          },
+          "response": [],
+          "createdAt": "2026-11-20T14:51:55.000Z",
+          "updatedAt": "2026-11-20T14:51:55.000Z",
+          "uid": "60312832-d888f28c-e6f1-420f-8d35-c3f3e96ed6fe"
+        },
+        {
+          "name": "TC-03 Response body matches documented schema",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const ids = () => { try { const b = pm.response.json(); return Array.isArray(b) ? b.map(x => x.bookingid) : null; } catch (e) { return null; } };",
+                  "const v = k => { const x = pm.collectionVariables.get(k); return x === undefined ? undefined : Number(x); };",
+                  "const notServerError = () => pm.test('No 5xx server error', () => pm.expect(pm.response.code).to.be.below(500));",
+                  "",
+                  "const schema = { type: 'array', items: { type: 'object', required: ['bookingid'], additionalProperties: false,",
+                  "  properties: { bookingid: { type: 'integer', minimum: 1 } } } };",
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Matches schema [{ bookingid: integer > 0 }]', () => pm.response.to.have.jsonSchema(schema));"
+                ],
+                "id": "22c5ed05-8e7e-4b04-b3f7-bb49b588df16"
+              }
+            }
+          ],
+          "id": "5c6d6bf9-1b0c-4a6b-adae-ca01f07d696c",
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          },
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{rbBaseUrl}}/booking",
+              "host": [
+                "{{rbBaseUrl}}"
+              ],
+              "path": [
+                "booking"
+              ]
+            }
+          },
+          "response": [],
+          "createdAt": "2026-11-20T14:51:55.000Z",
+          "updatedAt": "2026-11-20T14:51:55.000Z",
+          "uid": "60312832-5c6d6bf9-1b0c-4a6b-adae-ca01f07d696c"
+        },
+        {
+          "name": "TC-04 Booking IDs are unique",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const ids = () => { try { const b = pm.response.json(); return Array.isArray(b) ? b.map(x => x.bookingid) : null; } catch (e) { return null; } };",
+                  "const v = k => { const x = pm.collectionVariables.get(k); return x === undefined ? undefined : Number(x); };",
+                  "const notServerError = () => pm.test('No 5xx server error', () => pm.expect(pm.response.code).to.be.below(500));",
+                  "",
+                  "const all = ids();",
+                  "pm.test('No duplicate bookingid values', () => pm.expect(new Set(all).size).to.eql(all.length));"
+                ]
+              }
+            }
+          ],
+          "id": "690a425a-aee2-47d3-a56a-8133791d5d3e",
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          },
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{rbBaseUrl}}/booking/1691",
+              "host": [
+                "{{rbBaseUrl}}"
+              ],
+              "path": [
+                "booking",
+                "1691"
+              ]
+            }
+          },
+          "response": [],
+          "createdAt": "2026-11-20T14:51:55.000Z",
+          "updatedAt": "2026-12-09T12:29:11.000Z",
+          "uid": "60312832-690a425a-aee2-47d3-a56a-8133791d5d3e"
+        },
+        {
+          "name": "TC-05 Newly created booking appears in list",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const ids = () => { try { const b = pm.response.json(); return Array.isArray(b) ? b.map(x => x.bookingid) : null; } catch (e) { return null; } };",
+                  "const v = k => { const x = pm.collectionVariables.get(k); return x === undefined ? undefined : Number(x); };",
+                  "const notServerError = () => pm.test('No 5xx server error', () => pm.expect(pm.response.code).to.be.below(500));",
+                  "",
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('ID from POST /booking is present', () => pm.expect(ids()).to.include(v('idMain')));"
+                ],
+                "id": "0f794f2f-7d59-4043-815e-1b37c22f43bd"
+              }
+            }
+          ],
+          "id": "17241f1a-95a2-4a70-a0ad-ad3e07874cf9",
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          },
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{rbBaseUrl}}/booking",
+              "host": [
+                "{{rbBaseUrl}}"
+              ],
+              "path": [
+                "booking"
+              ]
+            }
+          },
+          "response": [],
+          "createdAt": "2026-11-20T14:51:55.000Z",
+          "updatedAt": "2026-11-20T14:51:55.000Z",
+          "uid": "60312832-17241f1a-95a2-4a70-a0ad-ad3e07874cf9"
+        },
+        {
+          "name": "TC-06 Deleted booking no longer appears",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.collectionVariables.get('rbBaseUrl');",
+                  "pm.sendRequest({ url: base + '/booking', method: 'POST',",
+                  "  header: { 'Content-Type': 'application/json', 'Accept': 'application/json' },",
+                  "  body: { mode: 'raw', raw: JSON.stringify({ firstname: 'Del' + pm.collectionVariables.get('run'), lastname: 'Del',",
+                  "    totalprice: 1, depositpaid: false, bookingdates: { checkin: '2030-01-01', checkout: '2030-01-02' } }) }",
+                  "}, (err, res) => {",
+                  "  const id = res.json().bookingid;",
+                  "  pm.collectionVariables.set('idDeleted', id);",
+                  "  pm.sendRequest({ url: base + '/booking/' + id, method: 'DELETE',",
+                  "    header: { 'Cookie': 'token=' + pm.collectionVariables.get('token') } },",
+                  "    (e, r) => { if (r.code !== 201) console.error('Delete in TC-06 pre-request returned ' + r.code); });",
+                  "});"
+                ],
+                "id": "7437e4bf-f508-4206-9fb8-57a36bdaef87"
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const ids = () => { try { const b = pm.response.json(); return Array.isArray(b) ? b.map(x => x.bookingid) : null; } catch (e) { return null; } };",
+                  "const v = k => { const x = pm.collectionVariables.get(k); return x === undefined ? undefined : Number(x); };",
+                  "const notServerError = () => pm.test('No 5xx server error', () => pm.expect(pm.response.code).to.be.below(500));",
+                  "",
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Deleted ID is absent', () => pm.expect(ids()).to.not.include(v('idDeleted')));"
+                ],
+                "id": "5795890f-d315-4a5b-9725-d68f82aa57c1"
+              }
+            }
+          ],
+          "id": "ba39a52f-42e5-4667-9c44-917076ea3fbe",
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          },
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{rbBaseUrl}}/booking",
+              "host": [
+                "{{rbBaseUrl}}"
+              ],
+              "path": [
+                "booking"
+              ]
+            }
+          },
+          "response": [],
+          "createdAt": "2026-11-20T14:51:55.000Z",
+          "updatedAt": "2026-11-20T14:51:55.000Z",
+          "uid": "60312832-ba39a52f-42e5-4667-9c44-917076ea3fbe"
+        },
+        {
+          "name": "TC-07 Endpoint needs no authentication",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const ids = () => { try { const b = pm.response.json(); return Array.isArray(b) ? b.map(x => x.bookingid) : null; } catch (e) { return null; } };",
+                  "const v = k => { const x = pm.collectionVariables.get(k); return x === undefined ? undefined : Number(x); };",
+                  "const notServerError = () => pm.test('No 5xx server error', () => pm.expect(pm.response.code).to.be.below(500));",
+                  "",
+                  "pm.test('Status 200 without any auth header or cookie', () => pm.response.to.have.status(200));"
+                ],
+                "id": "854b293e-4250-4c98-9c8e-3ea96614e8bf"
+              }
+            }
+          ],
+          "id": "fd061b95-cd20-4121-b4e6-3a3c2f72b60a",
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          },
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{rbBaseUrl}}/booking",
+              "host": [
+                "{{rbBaseUrl}}"
+              ],
+              "path": [
+                "booking"
+              ]
+            }
+          },
+          "response": [],
+          "createdAt": "2026-11-20T14:51:55.000Z",
+          "updatedAt": "2026-11-20T14:51:55.000Z",
+          "uid": "60312832-fd061b95-cd20-4121-b4e6-3a3c2f72b60a"
+        },
+        {
+          "name": "TC-08 Repeated calls return consistent results",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.sendRequest({ url: pm.collectionVariables.get('rbBaseUrl') + '/booking', header: { Accept: 'application/json' } },",
+                  "  (e, r) => pm.collectionVariables.set('tc08First', JSON.stringify(r.json().map(x => x.bookingid))));"
+                ],
+                "id": "f14427b7-3cb1-43d3-9c0e-f31c10512aa7"
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const ids = () => { try { const b = pm.response.json(); return Array.isArray(b) ? b.map(x => x.bookingid) : null; } catch (e) { return null; } };",
+                  "const v = k => { const x = pm.collectionVariables.get(k); return x === undefined ? undefined : Number(x); };",
+                  "const notServerError = () => pm.test('No 5xx server error', () => pm.expect(pm.response.code).to.be.below(500));",
+                  "",
+                  "const first = JSON.parse(pm.collectionVariables.get('tc08First'));",
+                  "const second = ids();",
+                  "pm.test('Same set of IDs on repeated call (may flake if others write to the shared demo API)', () =>",
+                  "  pm.expect([...second].sort((a,b)=>a-b)).to.eql([...first].sort((a,b)=>a-b)));"
+                ],
+                "id": "d77a7ffe-43b5-4603-a5c9-1d8924d47ff6"
+              }
+            }
+          ],
+          "id": "d3fc2a60-9466-41d7-8e22-636bd5695587",
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          },
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{rbBaseUrl}}/booking",
+              "host": [
+                "{{rbBaseUrl}}"
+              ],
+              "path": [
+                "booking"
+              ]
+            }
+          },
+          "response": [],
+          "createdAt": "2026-11-20T14:51:55.000Z",
+          "updatedAt": "2026-11-20T14:51:55.000Z",
+          "uid": "60312832-d3fc2a60-9466-41d7-8e22-636bd5695587"
+        },
+        {
+          "name": "TC-09 Filter by firstname - exact match",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const ids = () => { try { const b = pm.response.json(); return Array.isArray(b) ? b.map(x => x.bookingid) : null; } catch (e) { return null; } };",
+                  "const v = k => { const x = pm.collectionVariables.get(k); return x === undefined ? undefined : Number(x); };",
+                  "const notServerError = () => pm.test('No 5xx server error', () => pm.expect(pm.response.code).to.be.below(500));",
+                  "",
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Returns bookings with that firstname', () => pm.expect(ids()).to.include.members([v('idMain'), v('idFnOnly')]));",
+                  "pm.test('Excludes booking with other firstname', () => pm.expect(ids()).to.not.include(v('idLnOnly')));"
+                ]
+              }
+            }
+          ],
+          "id": "f6972669-eb08-4928-865c-94498bb80c45",
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          },
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{rbBaseUrl}}/booking?firstname={{firstname1}}",
+              "host": [
+                "{{rbBaseUrl}}"
+              ],
+              "path": [
+                "booking"
+              ],
+              "query": [
+                {
+                  "key": "firstname",
+                  "value": "{{firstname1}}"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "createdAt": "2026-11-20T14:51:55.000Z",
+          "updatedAt": "2026-12-09T12:29:09.000Z",
+          "uid": "60312832-f6972669-eb08-4928-865c-94498bb80c45"
+        },
+        {
+          "name": "TC-10 Filter by lastname - exact match",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const ids = () => { try { const b = pm.response.json(); return Array.isArray(b) ? b.map(x => x.bookingid) : null; } catch (e) { return null; } };",
+                  "const v = k => { const x = pm.collectionVariables.get(k); return x === undefined ? undefined : Number(x); };",
+                  "const notServerError = () => pm.test('No 5xx server error', () => pm.expect(pm.response.code).to.be.below(500));",
+                  "",
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Returns bookings with that lastname', () => pm.expect(ids()).to.include.members([v('idMain'), v('idLnOnly')]));",
+                  "pm.test('Excludes booking with other lastname', () => pm.expect(ids()).to.not.include(v('idFnOnly')));"
+                ],
+                "id": "917e884c-cd37-4ebf-8624-ee3586e77cc7"
+              }
+            }
+          ],
+          "id": "0f40656b-830a-4f6a-b537-ffdb44699d4a",
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          },
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{rbBaseUrl}}/booking?lastname={{ln}}",
+              "host": [
+                "{{rbBaseUrl}}"
+              ],
+              "path": [
+                "booking"
+              ],
+              "query": [
+                {
+                  "key": "lastname",
+                  "value": "{{ln}}"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "createdAt": "2026-11-20T14:51:55.000Z",
+          "updatedAt": "2026-11-20T14:51:55.000Z",
+          "uid": "60312832-0f40656b-830a-4f6a-b537-ffdb44699d4a"
+        },
+        {
+          "name": "TC-11 firstname + lastname combined (AND logic)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const ids = () => { try { const b = pm.response.json(); return Array.isArray(b) ? b.map(x => x.bookingid) : null; } catch (e) { return null; } };",
+                  "const v = k => { const x = pm.collectionVariables.get(k); return x === undefined ? undefined : Number(x); };",
+                  "const notServerError = () => pm.test('No 5xx server error', () => pm.expect(pm.response.code).to.be.below(500));",
+                  "",
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Only the booking matching both names', () => pm.expect(ids()).to.eql([v('idMain')]));"
+                ],
+                "id": "3de3ca50-e95c-43c7-a9db-7b3d659b48cc"
+              }
+            }
+          ],
+          "id": "91323ee3-1d52-4ecf-9920-1b93e8852f87",
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          },
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{rbBaseUrl}}/booking?firstname={{fn}}&lastname={{ln}}",
+              "host": [
+                "{{rbBaseUrl}}"
+              ],
+              "path": [
+                "booking"
+              ],
+              "query": [
+                {
+                  "key": "firstname",
+                  "value": "{{fn}}"
+                },
+                {
+                  "key": "lastname",
+                  "value": "{{ln}}"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "createdAt": "2026-11-20T14:51:55.000Z",
+          "updatedAt": "2026-11-20T14:51:55.000Z",
+          "uid": "60312832-91323ee3-1d52-4ecf-9920-1b93e8852f87"
+        },
+        {
+          "name": "TC-12 firstname matches but lastname does not",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const ids = () => { try { const b = pm.response.json(); return Array.isArray(b) ? b.map(x => x.bookingid) : null; } catch (e) { return null; } };",
+                  "const v = k => { const x = pm.collectionVariables.get(k); return x === undefined ? undefined : Number(x); };",
+                  "const notServerError = () => pm.test('No 5xx server error', () => pm.expect(pm.response.code).to.be.below(500));",
+                  "",
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Empty array', () => pm.expect(ids()).to.eql([]));"
+                ],
+                "id": "afb265b7-6371-4821-b50b-f5b70881f287"
+              }
+            }
+          ],
+          "id": "082a381c-4872-4d27-a097-d8f84f3b4e9b",
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          },
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{rbBaseUrl}}/booking?firstname={{fn}}&lastname={{noSuch}}",
+              "host": [
+                "{{rbBaseUrl}}"
+              ],
+              "path": [
+                "booking"
+              ],
+              "query": [
+                {
+                  "key": "firstname",
+                  "value": "{{fn}}"
+                },
+                {
+                  "key": "lastname",
+                  "value": "{{noSuch}}"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "createdAt": "2026-11-20T14:51:55.000Z",
+          "updatedAt": "2026-11-20T14:51:55.000Z",
+          "uid": "60312832-082a381c-4872-4d27-a097-d8f84f3b4e9b"
+        },
+        {
+          "name": "TC-13 No booking matches name",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const ids = () => { try { const b = pm.response.json(); return Array.isArray(b) ? b.map(x => x.bookingid) : null; } catch (e) { return null; } };",
+                  "const v = k => { const x = pm.collectionVariables.get(k); return x === undefined ? undefined : Number(x); };",
+                  "const notServerError = () => pm.test('No 5xx server error', () => pm.expect(pm.response.code).to.be.below(500));",
+                  "",
+                  "pm.test('Status 200 (not 404)', () => pm.response.to.have.status(200));",
+                  "pm.test('Empty array', () => pm.expect(ids()).to.eql([]));"
+                ],
+                "id": "0cbd06b4-e826-48de-9770-3b963f084254"
+              }
+            }
+          ],
+          "id": "0c3840f0-3b6a-431b-b8c7-dc4f8435dccd",
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          },
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{rbBaseUrl}}/booking?firstname={{noSuch}}",
+              "host": [
+                "{{rbBaseUrl}}"
+              ],
+              "path": [
+                "booking"
+              ],
+              "query": [
+                {
+                  "key": "firstname",
+                  "value": "{{noSuch}}"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "createdAt": "2026-11-20T14:51:55.000Z",
+          "updatedAt": "2026-11-20T14:51:55.000Z",
+          "uid": "60312832-0c3840f0-3b6a-431b-b8c7-dc4f8435dccd"
+        },
+        {
+          "name": "TC-14 Case sensitivity of name match",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const ids = () => { try { const b = pm.response.json(); return Array.isArray(b) ? b.map(x => x.bookingid) : null; } catch (e) { return null; } };",
+                  "const v = k => { const x = pm.collectionVariables.get(k); return x === undefined ? undefined : Number(x); };",
+                  "const notServerError = () => pm.test('No 5xx server error', () => pm.expect(pm.response.code).to.be.below(500));",
+                  "",
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const matched = (ids() || []).includes(v('idMain'));",
+                  "console.log('TC-14: lowercase firstname matched booking = ' + matched);",
+                  "pm.test('INFO - case-insensitive match observed: ' + matched + ' (spec silent - confirm with BA)', () => {});"
+                ],
+                "id": "afa1e60d-1f78-4387-8b58-86121a1d1fa3"
+              }
+            }
+          ],
+          "id": "3a1c4ada-4585-4e9e-b0fb-4d977d50a4a0",
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          },
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{rbBaseUrl}}/booking?firstname={{fnLower}}",
+              "host": [
+                "{{rbBaseUrl}}"
+              ],
+              "path": [
+                "booking"
+              ],
+              "query": [
+                {
+                  "key": "firstname",
+                  "value": "{{fnLower}}"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "createdAt": "2026-11-20T14:51:55.000Z",
+          "updatedAt": "2026-11-20T14:51:55.000Z",
+          "uid": "60312832-3a1c4ada-4585-4e9e-b0fb-4d977d50a4a0"
+        },
+        {
+          "name": "TC-15 Partial name does not match",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const ids = () => { try { const b = pm.response.json(); return Array.isArray(b) ? b.map(x => x.bookingid) : null; } catch (e) { return null; } };",
+                  "const v = k => { const x = pm.collectionVariables.get(k); return x === undefined ? undefined : Number(x); };",
+                  "const notServerError = () => pm.test('No 5xx server error', () => pm.expect(pm.response.code).to.be.below(500));",
+                  "",
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Partial firstname does not return booking', () => pm.expect(ids()).to.not.include(v('idMain')));"
+                ],
+                "id": "79fd5fc9-be9e-4ef3-8409-58e01fb75d37"
+              }
+            }
+          ],
+          "id": "dd579101-599c-463d-bd24-acc10a860404",
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          },
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{rbBaseUrl}}/booking?firstname={{fnPartial}}",
+              "host": [
+                "{{rbBaseUrl}}"
+              ],
+              "path": [
+                "booking"
+              ],
+              "query": [
+                {
+                  "key": "firstname",
+                  "value": "{{fnPartial}}"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "createdAt": "2026-11-20T14:51:55.000Z",
+          "updatedAt": "2026-11-20T14:51:55.000Z",
+          "uid": "60312832-dd579101-599c-463d-bd24-acc10a860404"
+        },
+        {
+          "name": "TC-16a Special characters - accented (José)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const ids = () => { try { const b = pm.response.json(); return Array.isArray(b) ? b.map(x => x.bookingid) : null; } catch (e) { return null; } };",
+                  "const v = k => { const x = pm.collectionVariables.get(k); return x === undefined ? undefined : Number(x); };",
+                  "const notServerError = () => pm.test('No 5xx server error', () => pm.expect(pm.response.code).to.be.below(500));",
+                  "",
+                  "notServerError();",
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Correct booking returned', () => pm.expect(ids()).to.include(v('idJose')));"
+                ],
+                "id": "b7edea94-c3b5-4769-b0f9-3d31e3344731"
+              }
+            }
+          ],
+          "id": "31ee9411-e946-45f8-9ffe-a471db1b7257",
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          },
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{rbBaseUrl}}/booking?firstname={{joseEnc}}",
+              "host": [
+                "{{rbBaseUrl}}"
+              ],
+              "path": [
+                "booking"
+              ],
+              "query": [
+                {
+                  "key": "firstname",
+                  "value": "{{joseEnc}}"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "createdAt": "2026-11-20T14:51:55.000Z",
+          "updatedAt": "2026-11-20T14:51:55.000Z",
+          "uid": "60312832-31ee9411-e946-45f8-9ffe-a471db1b7257"
+        },
+        {
+          "name": "TC-16b Special characters - apostrophe (O'Brien)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const ids = () => { try { const b = pm.response.json(); return Array.isArray(b) ? b.map(x => x.bookingid) : null; } catch (e) { return null; } };",
+                  "const v = k => { const x = pm.collectionVariables.get(k); return x === undefined ? undefined : Number(x); };",
+                  "const notServerError = () => pm.test('No 5xx server error', () => pm.expect(pm.response.code).to.be.below(500));",
+                  "",
+                  "notServerError();",
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Correct booking returned', () => pm.expect(ids()).to.include(v('idObrien')));"
+                ],
+                "id": "00f310b8-82b4-4bcc-a2f4-cf6ced0b2375"
+              }
+            }
+          ],
+          "id": "ceb68f11-07a5-49dc-add6-2fa2697ba1d9",
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          },
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{rbBaseUrl}}/booking?firstname={{obrienEnc}}",
+              "host": [
+                "{{rbBaseUrl}}"
+              ],
+              "path": [
+                "booking"
+              ],
+              "query": [
+                {
+                  "key": "firstname",
+                  "value": "{{obrienEnc}}"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "createdAt": "2026-11-20T14:51:55.000Z",
+          "updatedAt": "2026-11-20T14:51:55.000Z",
+          "uid": "60312832-ceb68f11-07a5-49dc-add6-2fa2697ba1d9"
+        },
+        {
+          "name": "TC-16c Special characters - space (Mary Ann)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const ids = () => { try { const b = pm.response.json(); return Array.isArray(b) ? b.map(x => x.bookingid) : null; } catch (e) { return null; } };",
+                  "const v = k => { const x = pm.collectionVariables.get(k); return x === undefined ? undefined : Number(x); };",
+                  "const notServerError = () => pm.test('No 5xx server error', () => pm.expect(pm.response.code).to.be.below(500));",
+                  "",
+                  "notServerError();",
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Correct booking returned', () => pm.expect(ids()).to.include(v('idMaryAnn')));"
+                ],
+                "id": "24c7482f-331b-41bc-8d48-0ae10b009616"
+              }
+            }
+          ],
+          "id": "d7e692b6-55f7-436c-a0da-d35162a0ba81",
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          },
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{rbBaseUrl}}/booking?firstname={{maryAnnEnc}}",
+              "host": [
+                "{{rbBaseUrl}}"
+              ],
+              "path": [
+                "booking"
+              ],
+              "query": [
+                {
+                  "key": "firstname",
+                  "value": "{{maryAnnEnc}}"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "createdAt": "2026-11-20T14:51:55.000Z",
+          "updatedAt": "2026-11-20T14:51:55.000Z",
+          "uid": "60312832-d7e692b6-55f7-436c-a0da-d35162a0ba81"
+        },
+        {
+          "name": "TC-17 Empty parameter value",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const ids = () => { try { const b = pm.response.json(); return Array.isArray(b) ? b.map(x => x.bookingid) : null; } catch (e) { return null; } };",
+                  "const v = k => { const x = pm.collectionVariables.get(k); return x === undefined ? undefined : Number(x); };",
+                  "const notServerError = () => pm.test('No 5xx server error', () => pm.expect(pm.response.code).to.be.below(500));",
+                  "",
+                  "notServerError();",
+                  "pm.test('Status 200 and array body', () => { pm.response.to.have.status(200); pm.expect(ids()).to.be.an('array'); });",
+                  "console.log('TC-17: empty firstname returned ' + (ids() || []).length + ' IDs');"
+                ],
+                "id": "99cbe8da-e822-4290-8729-eb7cb1405709"
+              }
+            }
+          ],
+          "id": "9bc2d692-aaaf-4691-80a1-e65149c76bb3",
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          },
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{rbBaseUrl}}/booking?firstname=",
+              "host": [
+                "{{rbBaseUrl}}"
+              ],
+              "path": [
+                "booking"
+              ],
+              "query": [
+                {
+                  "key": "firstname",
+                  "value": ""
+                }
+              ]
+            }
+          },
+          "response": [],
+          "createdAt": "2026-11-20T14:51:55.000Z",
+          "updatedAt": "2026-11-20T14:51:55.000Z",
+          "uid": "60312832-9bc2d692-aaaf-4691-80a1-e65149c76bb3"
+        },
+        {
+          "name": "TC-18 Very long parameter value",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const ids = () => { try { const b = pm.response.json(); return Array.isArray(b) ? b.map(x => x.bookingid) : null; } catch (e) { return null; } };",
+                  "const v = k => { const x = pm.collectionVariables.get(k); return x === undefined ? undefined : Number(x); };",
+                  "const notServerError = () => pm.test('No 5xx server error', () => pm.expect(pm.response.code).to.be.below(500));",
+                  "",
+                  "notServerError();",
+                  "pm.test('Status is 200, 400 or 414', () => pm.expect(pm.response.code).to.be.oneOf([200, 400, 414]));",
+                  "if (pm.response.code === 200) pm.test('No bookings returned', () => pm.expect(ids()).to.eql([]));"
+                ],
+                "id": "c147fffa-cb43-4769-bf8e-2a339a661caa"
+              }
+            }
+          ],
+          "id": "3317069f-f437-4460-8a29-278956609ffe",
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          },
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{rbBaseUrl}}/booking?firstname={{longName}}",
+              "host": [
+                "{{rbBaseUrl}}"
+              ],
+              "path": [
+                "booking"
+              ],
+              "query": [
+                {
+                  "key": "firstname",
+                  "value": "{{longName}}"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "createdAt": "2026-11-20T14:51:55.000Z",
+          "updatedAt": "2026-11-20T14:51:55.000Z",
+          "uid": "60312832-3317069f-f437-4460-8a29-278956609ffe"
+        },
+        {
+          "name": "TC-19 Leading / trailing whitespace",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const ids = () => { try { const b = pm.response.json(); return Array.isArray(b) ? b.map(x => x.bookingid) : null; } catch (e) { return null; } };",
+                  "const v = k => { const x = pm.collectionVariables.get(k); return x === undefined ? undefined : Number(x); };",
+                  "const notServerError = () => pm.test('No 5xx server error', () => pm.expect(pm.response.code).to.be.below(500));",
+                  "",
+                  "notServerError();",
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const matched = (ids() || []).includes(v('idMain'));",
+                  "pm.test('INFO - padded name matched booking: ' + matched + ' (document behaviour)', () => {});"
+                ],
+                "id": "6ba879ec-c015-48d2-b393-fe8598cec774"
+              }
+            }
+          ],
+          "id": "8d149b12-b690-4f3c-8f4c-f7b9e913872f",
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          },
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{rbBaseUrl}}/booking?firstname=%20{{fn}}%20",
+              "host": [
+                "{{rbBaseUrl}}"
+              ],
+              "path": [
+                "booking"
+              ],
+              "query": [
+                {
+                  "key": "firstname",
+                  "value": "%20{{fn}}%20"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "createdAt": "2026-11-20T14:51:55.000Z",
+          "updatedAt": "2026-11-20T14:51:55.000Z",
+          "uid": "60312832-8d149b12-b690-4f3c-8f4c-f7b9e913872f"
+        },
+        {
+          "name": "TC-20 Filter by checkin",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const ids = () => { try { const b = pm.response.json(); return Array.isArray(b) ? b.map(x => x.bookingid) : null; } catch (e) { return null; } };",
+                  "const v = k => { const x = pm.collectionVariables.get(k); return x === undefined ? undefined : Number(x); };",
+                  "const notServerError = () => pm.test('No 5xx server error', () => pm.expect(pm.response.code).to.be.below(500));",
+                  "",
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Booking with later checkin (2030-01-11) returned', () => pm.expect(ids()).to.include(v('idLnOnly')));"
+                ],
+                "id": "48665b0f-b7b8-43da-829c-8f8b836ed559"
+              }
+            }
+          ],
+          "id": "02a99b72-af90-4b27-931e-4f07acdc6398",
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          },
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{rbBaseUrl}}/booking?checkin=2030-01-10",
+              "host": [
+                "{{rbBaseUrl}}"
+              ],
+              "path": [
+                "booking"
+              ],
+              "query": [
+                {
+                  "key": "checkin",
+                  "value": "2030-01-10"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "createdAt": "2026-11-20T14:51:55.000Z",
+          "updatedAt": "2026-11-20T14:51:55.000Z",
+          "uid": "60312832-02a99b72-af90-4b27-931e-4f07acdc6398"
+        },
+        {
+          "name": "TC-21 checkin boundary - same date included",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const ids = () => { try { const b = pm.response.json(); return Array.isArray(b) ? b.map(x => x.bookingid) : null; } catch (e) { return null; } };",
+                  "const v = k => { const x = pm.collectionVariables.get(k); return x === undefined ? undefined : Number(x); };",
+                  "const notServerError = () => pm.test('No 5xx server error', () => pm.expect(pm.response.code).to.be.below(500));",
+                  "",
+                  "pm.test('Booking with checkin = 2030-01-10 IS returned (>=)', () => pm.expect(ids()).to.include(v('idMain')));"
+                ],
+                "id": "f3c1a702-f81b-4978-a818-01de27cf28e1"
+              }
+            }
+          ],
+          "id": "eef81498-e1c9-4372-beed-831747e0b7d4",
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          },
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{rbBaseUrl}}/booking?checkin=2030-01-10",
+              "host": [
+                "{{rbBaseUrl}}"
+              ],
+              "path": [
+                "booking"
+              ],
+              "query": [
+                {
+                  "key": "checkin",
+                  "value": "2030-01-10"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "createdAt": "2026-11-20T14:51:55.000Z",
+          "updatedAt": "2026-11-20T14:51:55.000Z",
+          "uid": "60312832-eef81498-e1c9-4372-beed-831747e0b7d4"
+        },
+        {
+          "name": "TC-22 checkin boundary - day before excluded",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const ids = () => { try { const b = pm.response.json(); return Array.isArray(b) ? b.map(x => x.bookingid) : null; } catch (e) { return null; } };",
+                  "const v = k => { const x = pm.collectionVariables.get(k); return x === undefined ? undefined : Number(x); };",
+                  "const notServerError = () => pm.test('No 5xx server error', () => pm.expect(pm.response.code).to.be.below(500));",
+                  "",
+                  "pm.test('Booking with checkin 2030-01-09 NOT returned', () => pm.expect(ids()).to.not.include(v('idFnOnly')));"
+                ],
+                "id": "dd74c9ea-71d8-4fdc-b46e-6cb7e639c817"
+              }
+            }
+          ],
+          "id": "e2a5e363-3f03-43c4-ac25-fecc2a9e3a15",
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          },
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{rbBaseUrl}}/booking?checkin=2030-01-10",
+              "host": [
+                "{{rbBaseUrl}}"
+              ],
+              "path": [
+                "booking"
+              ],
+              "query": [
+                {
+                  "key": "checkin",
+                  "value": "2030-01-10"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "createdAt": "2026-11-20T14:51:55.000Z",
+          "updatedAt": "2026-11-20T14:51:55.000Z",
+          "uid": "60312832-e2a5e363-3f03-43c4-ac25-fecc2a9e3a15"
+        },
+        {
+          "name": "TC-23 Filter by checkout",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const ids = () => { try { const b = pm.response.json(); return Array.isArray(b) ? b.map(x => x.bookingid) : null; } catch (e) { return null; } };",
+                  "const v = k => { const x = pm.collectionVariables.get(k); return x === undefined ? undefined : Number(x); };",
+                  "const notServerError = () => pm.test('No 5xx server error', () => pm.expect(pm.response.code).to.be.below(500));",
+                  "",
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Booking with later checkout (2030-02-11) returned', () => pm.expect(ids()).to.include(v('idLnOnly')));"
+                ],
+                "id": "d410e27e-bb29-4c14-a442-f1bf8d2763db"
+              }
+            }
+          ],
+          "id": "152b180a-6a5f-46c0-a712-dd5bbae0af34",
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          },
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{rbBaseUrl}}/booking?checkout=2030-02-10",
+              "host": [
+                "{{rbBaseUrl}}"
+              ],
+              "path": [
+                "booking"
+              ],
+              "query": [
+                {
+                  "key": "checkout",
+                  "value": "2030-02-10"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "createdAt": "2026-11-20T14:51:55.000Z",
+          "updatedAt": "2026-11-20T14:51:55.000Z",
+          "uid": "60312832-152b180a-6a5f-46c0-a712-dd5bbae0af34"
+        },
+        {
+          "name": "TC-24 checkout boundary - same date included",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const ids = () => { try { const b = pm.response.json(); return Array.isArray(b) ? b.map(x => x.bookingid) : null; } catch (e) { return null; } };",
+                  "const v = k => { const x = pm.collectionVariables.get(k); return x === undefined ? undefined : Number(x); };",
+                  "const notServerError = () => pm.test('No 5xx server error', () => pm.expect(pm.response.code).to.be.below(500));",
+                  "",
+                  "pm.test('Booking with checkout = 2030-02-10 IS returned (>=)', () => pm.expect(ids()).to.include(v('idMain')));"
+                ],
+                "id": "6694e14c-a39a-4429-8f8f-24e881ae13ae"
+              }
+            }
+          ],
+          "id": "fbdc0c4e-f204-4d76-ab24-ef69a9228fae",
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          },
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{rbBaseUrl}}/booking?checkout=2030-02-10",
+              "host": [
+                "{{rbBaseUrl}}"
+              ],
+              "path": [
+                "booking"
+              ],
+              "query": [
+                {
+                  "key": "checkout",
+                  "value": "2030-02-10"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "createdAt": "2026-11-20T14:51:55.000Z",
+          "updatedAt": "2026-11-20T14:51:55.000Z",
+          "uid": "60312832-fbdc0c4e-f204-4d76-ab24-ef69a9228fae"
+        },
+        {
+          "name": "TC-25 checkout boundary - day before excluded",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const ids = () => { try { const b = pm.response.json(); return Array.isArray(b) ? b.map(x => x.bookingid) : null; } catch (e) { return null; } };",
+                  "const v = k => { const x = pm.collectionVariables.get(k); return x === undefined ? undefined : Number(x); };",
+                  "const notServerError = () => pm.test('No 5xx server error', () => pm.expect(pm.response.code).to.be.below(500));",
+                  "",
+                  "pm.test('Booking with checkout 2030-02-09 NOT returned', () => pm.expect(ids()).to.not.include(v('idFnOnly')));"
+                ],
+                "id": "49636e49-9185-4a78-be26-d1927b0244c9"
+              }
+            }
+          ],
+          "id": "2d3cc3df-c916-4c9f-a9f7-badbf95b7f2f",
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          },
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{rbBaseUrl}}/booking?checkout=2030-02-10",
+              "host": [
+                "{{rbBaseUrl}}"
+              ],
+              "path": [
+                "booking"
+              ],
+              "query": [
+                {
+                  "key": "checkout",
+                  "value": "2030-02-10"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "createdAt": "2026-11-20T14:51:55.000Z",
+          "updatedAt": "2026-11-20T14:51:55.000Z",
+          "uid": "60312832-2d3cc3df-c916-4c9f-a9f7-badbf95b7f2f"
+        },
+        {
+          "name": "TC-26 checkin + checkout combined",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const ids = () => { try { const b = pm.response.json(); return Array.isArray(b) ? b.map(x => x.bookingid) : null; } catch (e) { return null; } };",
+                  "const v = k => { const x = pm.collectionVariables.get(k); return x === undefined ? undefined : Number(x); };",
+                  "const notServerError = () => pm.test('No 5xx server error', () => pm.expect(pm.response.code).to.be.below(500));",
+                  "",
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Bookings meeting both conditions returned', () => pm.expect(ids()).to.include.members([v('idMain'), v('idLnOnly')]));",
+                  "pm.test('Booking failing both conditions excluded', () => pm.expect(ids()).to.not.include(v('idFnOnly')));"
+                ],
+                "id": "2d1452bf-138d-4ba5-8812-d209156f872d"
+              }
+            }
+          ],
+          "id": "bf9b5274-f1c3-47a8-80f8-33c668f1240a",
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          },
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{rbBaseUrl}}/booking?checkin=2030-01-10&checkout=2030-02-10",
+              "host": [
+                "{{rbBaseUrl}}"
+              ],
+              "path": [
+                "booking"
+              ],
+              "query": [
+                {
+                  "key": "checkin",
+                  "value": "2030-01-10"
+                },
+                {
+                  "key": "checkout",
+                  "value": "2030-02-10"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "createdAt": "2026-11-20T14:51:55.000Z",
+          "updatedAt": "2026-11-20T14:51:55.000Z",
+          "uid": "60312832-bf9b5274-f1c3-47a8-80f8-33c668f1240a"
+        },
+        {
+          "name": "TC-27 Leap day is a valid date",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const ids = () => { try { const b = pm.response.json(); return Array.isArray(b) ? b.map(x => x.bookingid) : null; } catch (e) { return null; } };",
+                  "const v = k => { const x = pm.collectionVariables.get(k); return x === undefined ? undefined : Number(x); };",
+                  "const notServerError = () => pm.test('No 5xx server error', () => pm.expect(pm.response.code).to.be.below(500));",
+                  "",
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Booking with checkin 2028-02-29 returned', () => pm.expect(ids()).to.include(v('idLeap')));"
+                ],
+                "id": "abfdc54a-2881-4071-a6cb-45585e539783"
+              }
+            }
+          ],
+          "id": "75bd98ca-9997-4ff3-99cb-c5a4805ad2fa",
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          },
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{rbBaseUrl}}/booking?checkin=2028-02-29",
+              "host": [
+                "{{rbBaseUrl}}"
+              ],
+              "path": [
+                "booking"
+              ],
+              "query": [
+                {
+                  "key": "checkin",
+                  "value": "2028-02-29"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "createdAt": "2026-11-20T14:51:55.000Z",
+          "updatedAt": "2026-11-20T14:51:55.000Z",
+          "uid": "60312832-75bd98ca-9997-4ff3-99cb-c5a4805ad2fa"
+        },
+        {
+          "name": "TC-28 No booking qualifies",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const ids = () => { try { const b = pm.response.json(); return Array.isArray(b) ? b.map(x => x.bookingid) : null; } catch (e) { return null; } };",
+                  "const v = k => { const x = pm.collectionVariables.get(k); return x === undefined ? undefined : Number(x); };",
+                  "const notServerError = () => pm.test('No 5xx server error', () => pm.expect(pm.response.code).to.be.below(500));",
+                  "",
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('None of our bookings returned', () => pm.expect(ids()).to.not.include.members([v('idMain'), v('idLnOnly'), v('idLeap')]));"
+                ],
+                "id": "ead27a51-6bbc-445d-8b8a-1884bd6be0e1"
+              }
+            }
+          ],
+          "id": "0225ef1a-6248-4ae7-8037-ddb91fc51b15",
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          },
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{rbBaseUrl}}/booking?checkin=2099-12-31",
+              "host": [
+                "{{rbBaseUrl}}"
+              ],
+              "path": [
+                "booking"
+              ],
+              "query": [
+                {
+                  "key": "checkin",
+                  "value": "2099-12-31"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "createdAt": "2026-11-20T14:51:55.000Z",
+          "updatedAt": "2026-11-20T14:51:55.000Z",
+          "uid": "60312832-0225ef1a-6248-4ae7-8037-ddb91fc51b15"
+        },
+        {
+          "name": "TC-29 Wrong date format (DD-MM-YYYY)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const ids = () => { try { const b = pm.response.json(); return Array.isArray(b) ? b.map(x => x.bookingid) : null; } catch (e) { return null; } };",
+                  "const v = k => { const x = pm.collectionVariables.get(k); return x === undefined ? undefined : Number(x); };",
+                  "const notServerError = () => pm.test('No 5xx server error', () => pm.expect(pm.response.code).to.be.below(500));",
+                  "",
+                  "notServerError();",
+                  "pm.test('400 Bad Request (format must be CCYY-MM-DD)', () => pm.response.to.have.status(400));"
+                ],
+                "id": "33f8c797-1d4d-4ae5-8e9f-3f9d8a8291f5"
+              }
+            }
+          ],
+          "id": "0efbadea-110c-47c1-aa87-85768cdeadef",
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          },
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{rbBaseUrl}}/booking?checkin=10-01-2030",
+              "host": [
+                "{{rbBaseUrl}}"
+              ],
+              "path": [
+                "booking"
+              ],
+              "query": [
+                {
+                  "key": "checkin",
+                  "value": "10-01-2030"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "createdAt": "2026-11-20T14:51:55.000Z",
+          "updatedAt": "2026-11-20T14:51:55.000Z",
+          "uid": "60312832-0efbadea-110c-47c1-aa87-85768cdeadef"
+        },
+        {
+          "name": "TC-30 Impossible calendar date",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const ids = () => { try { const b = pm.response.json(); return Array.isArray(b) ? b.map(x => x.bookingid) : null; } catch (e) { return null; } };",
+                  "const v = k => { const x = pm.collectionVariables.get(k); return x === undefined ? undefined : Number(x); };",
+                  "const notServerError = () => pm.test('No 5xx server error', () => pm.expect(pm.response.code).to.be.below(500));",
+                  "",
+                  "notServerError();",
+                  "pm.test('400 Bad Request (format must be CCYY-MM-DD)', () => pm.response.to.have.status(400));"
+                ],
+                "id": "f497515c-acee-4f95-b14a-cbe60586ff4c"
+              }
+            }
+          ],
+          "id": "4ed2f2e4-ae2a-4f69-b3c2-d2fcdcf4082c",
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          },
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{rbBaseUrl}}/booking?checkin=2030-02-30",
+              "host": [
+                "{{rbBaseUrl}}"
+              ],
+              "path": [
+                "booking"
+              ],
+              "query": [
+                {
+                  "key": "checkin",
+                  "value": "2030-02-30"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "createdAt": "2026-11-20T14:51:55.000Z",
+          "updatedAt": "2026-11-20T14:51:55.000Z",
+          "uid": "60312832-4ed2f2e4-ae2a-4f69-b3c2-d2fcdcf4082c"
+        },
+        {
+          "name": "TC-31 Non-date string",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const ids = () => { try { const b = pm.response.json(); return Array.isArray(b) ? b.map(x => x.bookingid) : null; } catch (e) { return null; } };",
+                  "const v = k => { const x = pm.collectionVariables.get(k); return x === undefined ? undefined : Number(x); };",
+                  "const notServerError = () => pm.test('No 5xx server error', () => pm.expect(pm.response.code).to.be.below(500));",
+                  "",
+                  "notServerError();",
+                  "pm.test('400 Bad Request (format must be CCYY-MM-DD)', () => pm.response.to.have.status(400));"
+                ],
+                "id": "9012f5df-62f5-4419-9c9b-280a05d442c6"
+              }
+            }
+          ],
+          "id": "f7d7788c-a553-4043-bd99-af2ce7f4d0b8",
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          },
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{rbBaseUrl}}/booking?checkout=abc",
+              "host": [
+                "{{rbBaseUrl}}"
+              ],
+              "path": [
+                "booking"
+              ],
+              "query": [
+                {
+                  "key": "checkout",
+                  "value": "abc"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "createdAt": "2026-11-20T14:51:55.000Z",
+          "updatedAt": "2026-11-20T14:51:55.000Z",
+          "uid": "60312832-f7d7788c-a553-4043-bd99-af2ce7f4d0b8"
+        },
+        {
+          "name": "TC-32a ISO datetime format",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const ids = () => { try { const b = pm.response.json(); return Array.isArray(b) ? b.map(x => x.bookingid) : null; } catch (e) { return null; } };",
+                  "const v = k => { const x = pm.collectionVariables.get(k); return x === undefined ? undefined : Number(x); };",
+                  "const notServerError = () => pm.test('No 5xx server error', () => pm.expect(pm.response.code).to.be.below(500));",
+                  "",
+                  "notServerError();",
+                  "pm.test('400 Bad Request (format must be CCYY-MM-DD)', () => pm.response.to.have.status(400));"
+                ],
+                "id": "891e9f24-0810-47ce-9215-107a8e800f5a"
+              }
+            }
+          ],
+          "id": "60540239-c778-4099-b81d-e28725b780f8",
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          },
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{rbBaseUrl}}/booking?checkin=2030-01-10T00:00:00Z",
+              "host": [
+                "{{rbBaseUrl}}"
+              ],
+              "path": [
+                "booking"
+              ],
+              "query": [
+                {
+                  "key": "checkin",
+                  "value": "2030-01-10T00:00:00Z"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "createdAt": "2026-11-20T14:51:55.000Z",
+          "updatedAt": "2026-11-20T14:51:55.000Z",
+          "uid": "60312832-60540239-c778-4099-b81d-e28725b780f8"
+        },
+        {
+          "name": "TC-32b Compact date format",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const ids = () => { try { const b = pm.response.json(); return Array.isArray(b) ? b.map(x => x.bookingid) : null; } catch (e) { return null; } };",
+                  "const v = k => { const x = pm.collectionVariables.get(k); return x === undefined ? undefined : Number(x); };",
+                  "const notServerError = () => pm.test('No 5xx server error', () => pm.expect(pm.response.code).to.be.below(500));",
+                  "",
+                  "notServerError();",
+                  "pm.test('400 Bad Request (format must be CCYY-MM-DD)', () => pm.response.to.have.status(400));"
+                ],
+                "id": "940ee522-5a3a-4e97-927b-cd48235d7035"
+              }
+            }
+          ],
+          "id": "97b44fad-1dad-4f43-8762-409921fafe22",
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          },
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{rbBaseUrl}}/booking?checkin=20300110",
+              "host": [
+                "{{rbBaseUrl}}"
+              ],
+              "path": [
+                "booking"
+              ],
+              "query": [
+                {
+                  "key": "checkin",
+                  "value": "20300110"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "createdAt": "2026-11-20T14:51:55.000Z",
+          "updatedAt": "2026-11-20T14:51:55.000Z",
+          "uid": "60312832-97b44fad-1dad-4f43-8762-409921fafe22"
+        },
+        {
+          "name": "TC-33 Name and date filters together",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const ids = () => { try { const b = pm.response.json(); return Array.isArray(b) ? b.map(x => x.bookingid) : null; } catch (e) { return null; } };",
+                  "const v = k => { const x = pm.collectionVariables.get(k); return x === undefined ? undefined : Number(x); };",
+                  "const notServerError = () => pm.test('No 5xx server error', () => pm.expect(pm.response.code).to.be.below(500));",
+                  "",
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Only booking matching name AND date', () => pm.expect(ids()).to.eql([v('idMain')]));"
+                ],
+                "id": "1c483498-974a-47e0-982b-d7e4c255cad4"
+              }
+            }
+          ],
+          "id": "35ed84c9-d602-46fb-b1f7-6be0f6260924",
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          },
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{rbBaseUrl}}/booking?firstname={{fn}}&checkin=2030-01-10",
+              "host": [
+                "{{rbBaseUrl}}"
+              ],
+              "path": [
+                "booking"
+              ],
+              "query": [
+                {
+                  "key": "firstname",
+                  "value": "{{fn}}"
+                },
+                {
+                  "key": "checkin",
+                  "value": "2030-01-10"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "createdAt": "2026-11-20T14:51:55.000Z",
+          "updatedAt": "2026-11-20T14:51:55.000Z",
+          "uid": "60312832-35ed84c9-d602-46fb-b1f7-6be0f6260924"
+        },
+        {
+          "name": "TC-34 Unknown parameter is ignored",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const ids = () => { try { const b = pm.response.json(); return Array.isArray(b) ? b.map(x => x.bookingid) : null; } catch (e) { return null; } };",
+                  "const v = k => { const x = pm.collectionVariables.get(k); return x === undefined ? undefined : Number(x); };",
+                  "const notServerError = () => pm.test('No 5xx server error', () => pm.expect(pm.response.code).to.be.below(500));",
+                  "",
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Behaves as unfiltered (our booking present)', () => pm.expect(ids()).to.include.members([v('idMain'), v('idFnOnly'), v('idLnOnly')]));"
+                ],
+                "id": "6855cd62-7693-457e-b1a7-2d458d95c112"
+              }
+            }
+          ],
+          "id": "bd66f246-3018-45d5-a059-5e384afa47ae",
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          },
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{rbBaseUrl}}/booking?foo=bar",
+              "host": [
+                "{{rbBaseUrl}}"
+              ],
+              "path": [
+                "booking"
+              ],
+              "query": [
+                {
+                  "key": "foo",
+                  "value": "bar"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "createdAt": "2026-11-20T14:51:55.000Z",
+          "updatedAt": "2026-11-20T14:51:55.000Z",
+          "uid": "60312832-bd66f246-3018-45d5-a059-5e384afa47ae"
+        },
+        {
+          "name": "TC-35 Parameter name case",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const ids = () => { try { const b = pm.response.json(); return Array.isArray(b) ? b.map(x => x.bookingid) : null; } catch (e) { return null; } };",
+                  "const v = k => { const x = pm.collectionVariables.get(k); return x === undefined ? undefined : Number(x); };",
+                  "const notServerError = () => pm.test('No 5xx server error', () => pm.expect(pm.response.code).to.be.below(500));",
+                  "",
+                  "notServerError();",
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const filtered = !(ids() || []).includes(v('idLnOnly'));",
+                  "pm.test('INFO - FirstName (wrong case) applied as a filter: ' + filtered + ' (document behaviour)', () => {});"
+                ],
+                "id": "a1152386-6fdd-4721-83ea-62902212a870"
+              }
+            }
+          ],
+          "id": "2ee1ee45-5566-4dfb-aa10-cb413a0381e3",
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          },
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{rbBaseUrl}}/booking?FirstName={{fn}}",
+              "host": [
+                "{{rbBaseUrl}}"
+              ],
+              "path": [
+                "booking"
+              ],
+              "query": [
+                {
+                  "key": "FirstName",
+                  "value": "{{fn}}"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "createdAt": "2026-11-20T14:51:55.000Z",
+          "updatedAt": "2026-11-20T14:51:55.000Z",
+          "uid": "60312832-2ee1ee45-5566-4dfb-aa10-cb413a0381e3"
+        },
+        {
+          "name": "TC-36 Duplicate parameter",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const ids = () => { try { const b = pm.response.json(); return Array.isArray(b) ? b.map(x => x.bookingid) : null; } catch (e) { return null; } };",
+                  "const v = k => { const x = pm.collectionVariables.get(k); return x === undefined ? undefined : Number(x); };",
+                  "const notServerError = () => pm.test('No 5xx server error', () => pm.expect(pm.response.code).to.be.below(500));",
+                  "",
+                  "notServerError();",
+                  "pm.test('Valid response', () => pm.expect(pm.response.code).to.be.oneOf([200, 400]));"
+                ],
+                "id": "d32d8ac3-f572-41d4-920f-b1ce7f722064"
+              }
+            }
+          ],
+          "id": "c5df3b9b-ea9b-4021-8a7f-7f55db02f063",
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          },
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{rbBaseUrl}}/booking?firstname={{fn}}&firstname={{other}}",
+              "host": [
+                "{{rbBaseUrl}}"
+              ],
+              "path": [
+                "booking"
+              ],
+              "query": [
+                {
+                  "key": "firstname",
+                  "value": "{{fn}}"
+                },
+                {
+                  "key": "firstname",
+                  "value": "{{other}}"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "createdAt": "2026-11-20T14:51:55.000Z",
+          "updatedAt": "2026-11-20T14:51:55.000Z",
+          "uid": "60312832-c5df3b9b-ea9b-4021-8a7f-7f55db02f063"
+        },
+        {
+          "name": "TC-37 SQL injection in name filter",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const ids = () => { try { const b = pm.response.json(); return Array.isArray(b) ? b.map(x => x.bookingid) : null; } catch (e) { return null; } };",
+                  "const v = k => { const x = pm.collectionVariables.get(k); return x === undefined ? undefined : Number(x); };",
+                  "const notServerError = () => pm.test('No 5xx server error', () => pm.expect(pm.response.code).to.be.below(500));",
+                  "",
+                  "notServerError();",
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Empty array - injection not executed', () => pm.expect(ids()).to.eql([]));",
+                  "pm.test('No DB error text in body', () => pm.expect(pm.response.text().toLowerCase()).to.not.match(/sql|syntax|mongo|exception/));"
+                ],
+                "id": "6251d70e-b22e-4a62-924f-f48267f8c638"
+              }
+            }
+          ],
+          "id": "0efaf0bd-f237-44f5-8c18-6deee1fe8110",
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          },
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{rbBaseUrl}}/booking?firstname=%27%20OR%20%271%27%3D%271",
+              "host": [
+                "{{rbBaseUrl}}"
+              ],
+              "path": [
+                "booking"
+              ],
+              "query": [
+                {
+                  "key": "firstname",
+                  "value": "%27%20OR%20%271%27%3D%271"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "createdAt": "2026-11-20T14:51:55.000Z",
+          "updatedAt": "2026-11-20T14:51:55.000Z",
+          "uid": "60312832-0efaf0bd-f237-44f5-8c18-6deee1fe8110"
+        },
+        {
+          "name": "TC-38 NoSQL operator injection",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const ids = () => { try { const b = pm.response.json(); return Array.isArray(b) ? b.map(x => x.bookingid) : null; } catch (e) { return null; } };",
+                  "const v = k => { const x = pm.collectionVariables.get(k); return x === undefined ? undefined : Number(x); };",
+                  "const notServerError = () => pm.test('No 5xx server error', () => pm.expect(pm.response.code).to.be.below(500));",
+                  "",
+                  "notServerError();",
+                  "pm.test('Status 200 or 400', () => pm.expect(pm.response.code).to.be.oneOf([200, 400]));",
+                  "if (pm.response.code === 200) pm.test('Does NOT return all bookings', () => pm.expect(ids()).to.not.include(v('idMain')));"
+                ],
+                "id": "1583e1eb-b398-421b-8d86-8b6d34ad490c"
+              }
+            }
+          ],
+          "id": "3407ed1f-56ef-4afe-bb3c-e399dedab91b",
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          },
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{rbBaseUrl}}/booking?firstname[$ne]=x",
+              "host": [
+                "{{rbBaseUrl}}"
+              ],
+              "path": [
+                "booking"
+              ],
+              "query": [
+                {
+                  "key": "firstname[$ne]",
+                  "value": "x"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "createdAt": "2026-11-20T14:51:55.000Z",
+          "updatedAt": "2026-11-20T14:51:55.000Z",
+          "uid": "60312832-3407ed1f-56ef-4afe-bb3c-e399dedab91b"
+        },
+        {
+          "name": "TC-39 Script injection in name",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const ids = () => { try { const b = pm.response.json(); return Array.isArray(b) ? b.map(x => x.bookingid) : null; } catch (e) { return null; } };",
+                  "const v = k => { const x = pm.collectionVariables.get(k); return x === undefined ? undefined : Number(x); };",
+                  "const notServerError = () => pm.test('No 5xx server error', () => pm.expect(pm.response.code).to.be.below(500));",
+                  "",
+                  "notServerError();",
+                  "pm.test('Status 200 with empty array', () => { pm.response.to.have.status(200); pm.expect(ids()).to.eql([]); });",
+                  "pm.test('Input not reflected unescaped', () => pm.expect(pm.response.text()).to.not.include('<script>'));"
+                ],
+                "id": "301997ee-1f3a-48c3-8cfb-6cca585710fc"
+              }
+            }
+          ],
+          "id": "ed20e122-10cf-44b0-abff-c6c5a774514b",
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          },
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{rbBaseUrl}}/booking?firstname=%3Cscript%3Ealert(1)%3C%2Fscript%3E",
+              "host": [
+                "{{rbBaseUrl}}"
+              ],
+              "path": [
+                "booking"
+              ],
+              "query": [
+                {
+                  "key": "firstname",
+                  "value": "%3Cscript%3Ealert(1)%3C%2Fscript%3E"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "createdAt": "2026-11-20T14:51:55.000Z",
+          "updatedAt": "2026-11-20T14:51:55.000Z",
+          "uid": "60312832-ed20e122-10cf-44b0-abff-c6c5a774514b"
+        },
+        {
+          "name": "TC-40a Unsupported method PUT on collection",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const ids = () => { try { const b = pm.response.json(); return Array.isArray(b) ? b.map(x => x.bookingid) : null; } catch (e) { return null; } };",
+                  "const v = k => { const x = pm.collectionVariables.get(k); return x === undefined ? undefined : Number(x); };",
+                  "const notServerError = () => pm.test('No 5xx server error', () => pm.expect(pm.response.code).to.be.below(500));",
+                  "",
+                  "pm.test('404 or 405', () => pm.expect(pm.response.code).to.be.oneOf([404, 405]));"
+                ],
+                "id": "a1aeabfd-8218-42e0-a56c-93395a32f74c"
+              }
+            }
+          ],
+          "id": "729cba3a-382e-4c8c-8ef2-911c10350d83",
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          },
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{rbBaseUrl}}/booking",
+              "host": [
+                "{{rbBaseUrl}}"
+              ],
+              "path": [
+                "booking"
+              ]
+            }
+          },
+          "response": [],
+          "createdAt": "2026-11-20T14:51:55.000Z",
+          "updatedAt": "2026-11-20T14:51:55.000Z",
+          "uid": "60312832-729cba3a-382e-4c8c-8ef2-911c10350d83"
+        },
+        {
+          "name": "TC-40b Unsupported method PATCH on collection",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const ids = () => { try { const b = pm.response.json(); return Array.isArray(b) ? b.map(x => x.bookingid) : null; } catch (e) { return null; } };",
+                  "const v = k => { const x = pm.collectionVariables.get(k); return x === undefined ? undefined : Number(x); };",
+                  "const notServerError = () => pm.test('No 5xx server error', () => pm.expect(pm.response.code).to.be.below(500));",
+                  "",
+                  "pm.test('404 or 405', () => pm.expect(pm.response.code).to.be.oneOf([404, 405]));"
+                ],
+                "id": "408e5a7a-918c-4b74-a5b4-541419d159f7"
+              }
+            }
+          ],
+          "id": "a099dc56-22ca-417a-84c0-5d5dfc7dd706",
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          },
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{rbBaseUrl}}/booking",
+              "host": [
+                "{{rbBaseUrl}}"
+              ],
+              "path": [
+                "booking"
+              ]
+            }
+          },
+          "response": [],
+          "createdAt": "2026-11-20T14:51:55.000Z",
+          "updatedAt": "2026-11-20T14:51:55.000Z",
+          "uid": "60312832-a099dc56-22ca-417a-84c0-5d5dfc7dd706"
+        },
+        {
+          "name": "TC-41 Accept header application/xml",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const ids = () => { try { const b = pm.response.json(); return Array.isArray(b) ? b.map(x => x.bookingid) : null; } catch (e) { return null; } };",
+                  "const v = k => { const x = pm.collectionVariables.get(k); return x === undefined ? undefined : Number(x); };",
+                  "const notServerError = () => pm.test('No 5xx server error', () => pm.expect(pm.response.code).to.be.below(500));",
+                  "",
+                  "notServerError();",
+                  "console.log('TC-41: status ' + pm.response.code + ', Content-Type ' + pm.response.headers.get('Content-Type'));",
+                  "pm.test('Supported format returned or 406', () => pm.expect(pm.response.code).to.be.oneOf([200, 406]));"
+                ],
+                "id": "cf99132b-2e20-4778-ac0a-708a27039336"
+              }
+            }
+          ],
+          "id": "8d216d78-bacd-4235-a485-dc7658b052d5",
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          },
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/xml"
+              }
+            ],
+            "url": {
+              "raw": "{{rbBaseUrl}}/booking",
+              "host": [
+                "{{rbBaseUrl}}"
+              ],
+              "path": [
+                "booking"
+              ]
+            }
+          },
+          "response": [],
+          "createdAt": "2026-11-20T14:51:55.000Z",
+          "updatedAt": "2026-11-20T14:51:55.000Z",
+          "uid": "60312832-8d216d78-bacd-4235-a485-dc7658b052d5"
+        },
+        {
+          "name": "TC-42 Non-TLS access",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const ids = () => { try { const b = pm.response.json(); return Array.isArray(b) ? b.map(x => x.bookingid) : null; } catch (e) { return null; } };",
+                  "const v = k => { const x = pm.collectionVariables.get(k); return x === undefined ? undefined : Number(x); };",
+                  "const notServerError = () => pm.test('No 5xx server error', () => pm.expect(pm.response.code).to.be.below(500));",
+                  "",
+                  "pm.test('Redirected to HTTPS or refused', () => pm.expect(pm.response.code).to.be.oneOf([301, 302, 307, 308, 403]));"
+                ],
+                "id": "6592061a-a28b-4ad6-9ba7-baf8a1c36797"
+              }
+            }
+          ],
+          "id": "9d8e3d88-b801-41f6-921a-1007c1a167d4",
+          "protocolProfileBehavior": {
+            "followRedirects": false,
+            "disableBodyPruning": true
+          },
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "http://restful-booker.herokuapp.com/booking",
+              "protocol": "http",
+              "host": [
+                "restful-booker",
+                "herokuapp",
+                "com"
+              ],
+              "path": [
+                "booking"
+              ]
+            }
+          },
+          "response": [],
+          "createdAt": "2026-11-20T14:51:55.000Z",
+          "updatedAt": "2026-11-20T14:51:55.000Z",
+          "uid": "60312832-9d8e3d88-b801-41f6-921a-1007c1a167d4"
+        },
+        {
+          "name": "TC-43 Response time",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const ids = () => { try { const b = pm.response.json(); return Array.isArray(b) ? b.map(x => x.bookingid) : null; } catch (e) { return null; } };",
+                  "const v = k => { const x = pm.collectionVariables.get(k); return x === undefined ? undefined : Number(x); };",
+                  "const notServerError = () => pm.test('No 5xx server error', () => pm.expect(pm.response.code).to.be.below(500));",
+                  "",
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Response time < 2000 ms (agree SLA; run with iterations=10)', () => pm.expect(pm.response.responseTime).to.be.below(2000));"
+                ],
+                "id": "b9f6bbb4-02ec-4e57-8525-f280a98731ee"
+              }
+            }
+          ],
+          "id": "019427a4-f48c-41b7-a4d9-26491d900c78",
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          },
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{rbBaseUrl}}/booking",
+              "host": [
+                "{{rbBaseUrl}}"
+              ],
+              "path": [
+                "booking"
+              ]
+            }
+          },
+          "response": [],
+          "createdAt": "2026-11-20T14:51:55.000Z",
+          "updatedAt": "2026-11-20T14:51:55.000Z",
+          "uid": "60312832-019427a4-f48c-41b7-a4d9-26491d900c78"
+        },
+        {
+          "name": "TC-44 Full list - no truncation",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const ids = () => { try { const b = pm.response.json(); return Array.isArray(b) ? b.map(x => x.bookingid) : null; } catch (e) { return null; } };",
+                  "const v = k => { const x = pm.collectionVariables.get(k); return x === undefined ? undefined : Number(x); };",
+                  "const notServerError = () => pm.test('No 5xx server error', () => pm.expect(pm.response.code).to.be.below(500));",
+                  "",
+                  "pm.test('Every booking created by setup is present', () =>",
+                  "  pm.expect(ids()).to.include.members(['idMain','idFnOnly','idLnOnly','idJose','idObrien','idMaryAnn','idLeap'].map(v)));",
+                  "pm.test('Response time < 2000 ms', () => pm.expect(pm.response.responseTime).to.be.below(2000));"
+                ],
+                "id": "012ad1b8-d906-494d-afed-5bebdc9fe471"
+              }
+            }
+          ],
+          "id": "db22231b-ecc6-454b-ba0f-5a041b201749",
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          },
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{rbBaseUrl}}/booking",
+              "host": [
+                "{{rbBaseUrl}}"
+              ],
+              "path": [
+                "booking"
+              ]
+            }
+          },
+          "response": [],
+          "createdAt": "2026-11-20T14:51:55.000Z",
+          "updatedAt": "2026-11-20T14:51:55.000Z",
+          "uid": "60312832-db22231b-ecc6-454b-ba0f-5a041b201749"
+        },
+        {
+          "name": "99 Teardown - Delete test bookings",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.collectionVariables.get('rbBaseUrl');",
+                  "['idFnOnly','idLnOnly','idJose','idObrien','idMaryAnn','idLeap'].forEach(k => {",
+                  "  const id = pm.collectionVariables.get(k);",
+                  "  if (id) pm.sendRequest({ url: base + '/booking/' + id, method: 'DELETE',",
+                  "    header: { Cookie: 'token=' + pm.collectionVariables.get('token') } }, () => {});",
+                  "});"
+                ],
+                "id": "97c57af5-82c1-42c1-9559-6efdc541c3cd"
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const ids = () => { try { const b = pm.response.json(); return Array.isArray(b) ? b.map(x => x.bookingid) : null; } catch (e) { return null; } };",
+                  "const v = k => { const x = pm.collectionVariables.get(k); return x === undefined ? undefined : Number(x); };",
+                  "const notServerError = () => pm.test('No 5xx server error', () => pm.expect(pm.response.code).to.be.below(500));",
+                  "",
+                  "pm.test('Main booking deleted (201)', () => pm.response.to.have.status(201));"
+                ],
+                "id": "0ac82e13-834b-4a5c-9e9e-76ec47da3972"
+              }
+            }
+          ],
+          "id": "bb9151b9-c47e-40dd-b85c-f6d4c0d6dc12",
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          },
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "token={{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{rbBaseUrl}}/booking/{{idMain}}",
+              "host": [
+                "{{rbBaseUrl}}"
+              ],
+              "path": [
+                "booking",
+                "{{idMain}}"
+              ]
+            }
+          },
+          "response": [],
+          "createdAt": "2026-11-20T14:51:55.000Z",
+          "updatedAt": "2026-11-20T14:51:55.000Z",
+          "uid": "60312832-bb9151b9-c47e-40dd-b85c-f6d4c0d6dc12"
+        }
+      ],
+      "id": "f6b19071-6014-4548-831c-b8b6d88ad078",
+      "description": "Automated tests for GET /booking (GetBookingIds), restful-booker.\n\nRun the whole folder in order with the Collection Runner: 00a-00c create unique test data, 99 deletes it. TCs marked INFO record behaviour the spec does not define.",
+      "createdAt": "2026-11-20T14:51:55.000Z",
+      "updatedAt": "2026-11-20T14:51:55.000Z",
+      "uid": "60312832-f6b19071-6014-4548-831c-b8b6d88ad078"
+    }
+  ],
+  "variable": [
+    {
+      "key": "rbBaseUrl",
+      "value": "https://restful-booker.herokuapp.com"
+    },
+    {
+      "key": "token",
+      "value": ""
+    },
+    {
+      "key": "run",
+      "value": ""
+    },
+    {
+      "key": "fn",
+      "value": ""
+    },
+    {
+      "key": "ln",
+      "value": ""
+    },
+    {
+      "key": "other",
+      "value": ""
+    },
+    {
+      "key": "fnLower",
+      "value": ""
+    },
+    {
+      "key": "fnPartial",
+      "value": ""
+    },
+    {
+      "key": "noSuch",
+      "value": ""
+    },
+    {
+      "key": "longName",
+      "value": ""
+    },
+    {
+      "key": "joseEnc",
+      "value": ""
+    },
+    {
+      "key": "obrienEnc",
+      "value": ""
+    },
+    {
+      "key": "maryAnnEnc",
+      "value": ""
+    },
+    {
+      "key": "idMaryAnn",
+      "value": ""
+    },
+    {
+      "key": "idJose",
+      "value": ""
+    },
+    {
+      "key": "idLeap",
+      "value": ""
+    },
+    {
+      "key": "idFnOnly",
+      "value": ""
+    },
+    {
+      "key": "idLnOnly",
+      "value": ""
+    },
+    {
+      "key": "idObrien",
+      "value": ""
+    },
+    {
+      "key": "idMain",
+      "value": ""
+    },
+    {
+      "key": "idDeleted",
+      "value": ""
+    },
+    {
+      "key": "tc08First",
+      "value": ""
+    }
+  ]
+}
